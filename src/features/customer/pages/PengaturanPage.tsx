@@ -70,6 +70,7 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
   const [forgotEmail, setPinForgotEmail] = useState("")
   const [forgotCode, setForgotCode] = useState("")
   const [resetPin, setResetPin] = useState(["","","","","",""])
+  const [isSubmittingPin, setIsSubmittingPin] = useState(false)
 
   const handlePinDigit = (arr: string[], setArr: (a:string[])=>void, val:string, idx:number, prefix:string) => {
     if (!/^\d*$/.test(val)) return
@@ -79,15 +80,29 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
   const handlePinBack = (arr: string[], setArr:(a:string[])=>void, val:string, idx:number, prefix:string) => {
     if (!val && idx > 0) { (document.getElementById(`${prefix}_${idx-1}`) as HTMLInputElement)?.focus() }
   }
-  const submitNewPin = () => {
+  const submitNewPin = async () => {
     const a = newPinA.join(""); const b = newPinB.join("")
     if (a.length<6) return
     if (a!==b) { alert("PIN tidak cocok, coba lagi"); setNewPinB(["","","","","",""]); (document.getElementById("pinB_0") as HTMLInputElement)?.focus(); return }
+    setIsSubmittingPin(true)
+    const { error } = await supabase.rpc('set_payment_pin', { new_pin: a });
+    setIsSubmittingPin(false)
+    if (error) {
+      alert("Gagal menyimpan PIN: " + error.message)
+      return
+    }
     setUserPin?.(a); setPinStep("done")
   }
-  const submitResetPin = () => {
+  const submitResetPin = async () => {
     const p = resetPin.join("")
     if (p.length<6) return
+    setIsSubmittingPin(true)
+    const { error } = await supabase.rpc('set_payment_pin', { new_pin: p });
+    setIsSubmittingPin(false)
+    if (error) {
+      alert("Gagal menyimpan PIN baru: " + error.message)
+      return
+    }
     setUserPin?.(p); setPinStep("forgotDone")
   }
 
@@ -275,7 +290,9 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
               </div>
               <div className="flex gap-3">
                 <Btn variant="secondary" className="flex-1 justify-center" onClick={()=>setPinStep("create")}>Kembali</Btn>
-                <Btn className="flex-1 justify-center" disabled={newPinB.join("").length<6} onClick={submitNewPin}><CheckCircle size={14}/> Simpan PIN</Btn>
+                <Btn className="flex-1 justify-center" disabled={newPinB.join("").length<6 || isSubmittingPin} onClick={submitNewPin}>
+                  <CheckCircle size={14}/> {isSubmittingPin ? "Menyimpan..." : "Simpan PIN"}
+                </Btn>
               </div>
             </div>
           )}
@@ -333,7 +350,9 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
                     className={`w-11 h-11 rounded-xl border-2 text-center text-lg font-bold text-[#1A1A1A] focus:outline-none transition-all ${d?"border-[#E8829A] bg-[#FFF0F5]":"border-gray-200 bg-[#FFF5F8]"}`}/>
                 ))}
               </div>
-              <Btn className="w-full justify-center" disabled={resetPin.join("").length<6} onClick={submitResetPin}><CheckCircle size={14}/> Simpan PIN Baru</Btn>
+              <Btn className="w-full justify-center" disabled={resetPin.join("").length<6 || isSubmittingPin} onClick={submitResetPin}>
+                <CheckCircle size={14}/> {isSubmittingPin ? "Menyimpan..." : "Simpan PIN Baru"}
+              </Btn>
             </div>
           )}
           {pinStep==="forgotDone" && (

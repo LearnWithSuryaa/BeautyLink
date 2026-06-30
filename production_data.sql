@@ -27,7 +27,10 @@ INSERT INTO sub_categories (category_id, name) VALUES
 ('c0a80121-0000-4000-a000-000000000001', 'Bridal & Wedding'),
 ('c0a80121-0000-4000-a000-000000000001', 'Graduation / Wisuda'),
 ('c0a80121-0000-4000-a000-000000000001', 'Party / Event'),
-('c0a80121-0000-4000-a000-000000000001', 'Photoshoot Makeup');
+('c0a80121-0000-4000-a000-000000000001', 'Photoshoot Makeup'),
+('c0a80121-0000-4000-a000-000000000001', 'Engagement / Lamaran'),
+('c0a80121-0000-4000-a000-000000000001', 'Bridesmaid & Family'),
+('c0a80121-0000-4000-a000-000000000001', 'Additional Services');
 
 -- Hair Subs
 INSERT INTO sub_categories (category_id, name) VALUES

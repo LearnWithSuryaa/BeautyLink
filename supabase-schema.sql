@@ -212,17 +212,27 @@ CREATE POLICY "Users can update their received messages." ON messages FOR UPDATE
 -- 10. Reviews Table
 CREATE TABLE reviews (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
-    order_id UUID REFERENCES orders(id) NOT NULL,
+    order_id UUID REFERENCES orders(id) NOT NULL UNIQUE,
     customer_id UUID REFERENCES profiles(id) NOT NULL,
     service_id UUID REFERENCES services(id) NOT NULL,
     rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
     comment TEXT,
+    media_urls TEXT[] DEFAULT '{}',
+    seller_reply TEXT,
+    replied_at TIMESTAMPTZ,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
 ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Reviews are viewable by everyone." ON reviews FOR SELECT USING (true);
 CREATE POLICY "Customers can insert reviews." ON reviews FOR INSERT WITH CHECK (auth.uid() = customer_id);
+CREATE POLICY "Sellers can update review replies." ON reviews FOR UPDATE USING (
+    EXISTS (
+        SELECT 1 FROM services
+        WHERE services.id = reviews.service_id
+        AND services.seller_id = auth.uid()
+    )
+);
 
 -- 11. Promos Table
 CREATE TABLE promos (

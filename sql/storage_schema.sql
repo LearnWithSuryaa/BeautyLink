@@ -63,3 +63,29 @@ CREATE POLICY "Users can delete their own avatars"
 ON storage.objects FOR DELETE 
 TO authenticated 
 USING ( bucket_id = 'avatars' AND owner = auth.uid() );
+
+-- ==============================================================================
+-- REVIEW MEDIA BUCKET (Photos/Videos from reviews)
+-- ==============================================================================
+INSERT INTO storage.buckets (id, name, public) 
+VALUES ('review_media', 'review_media', true)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE POLICY "Review Media Public Access" 
+ON storage.objects FOR SELECT 
+USING ( bucket_id = 'review_media' );
+
+CREATE POLICY "Authenticated users can upload review media" 
+ON storage.objects FOR INSERT 
+TO authenticated 
+WITH CHECK ( bucket_id = 'review_media' );
+
+CREATE POLICY "Users can update their own review media" 
+ON storage.objects FOR UPDATE 
+TO authenticated 
+USING ( bucket_id = 'review_media' AND owner = auth.uid() );
+
+CREATE POLICY "Users can delete their own review media" 
+ON storage.objects FOR DELETE 
+TO authenticated 
+USING ( bucket_id = 'review_media' AND owner = auth.uid() );

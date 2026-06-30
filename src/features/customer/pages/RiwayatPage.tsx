@@ -35,6 +35,8 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
   const [reviewTarget, setReviewTarget] = useState<any|null>(null)
   const [reviewRating, setReviewRating] = useState(0)
   const [reviewText, setReviewText] = useState("")
+  const [reviewPhoto, setReviewPhoto] = useState<File|null>(null)
+  const [isUploading, setIsUploading] = useState(false)
   const [reviewed, setReviewed] = useState<string[]>([])
 
   const [fetchedOrders, setFetchedOrders] = useState<any[]>([])
@@ -47,7 +49,8 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
         .select(`
           id, status, booking_date, booking_time, gross_amount,
           service:services(id, name, image_url),
-          seller:profiles!orders_seller_id_fkey(id, full_name)
+          seller:profiles!orders_seller_id_fkey(id, full_name),
+          reviews(id)
         `)
         .eq('customer_id', user.id)
         .order('created_at', { ascending: false });
@@ -59,10 +62,12 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
           status: o.status,
           img: o.service?.image_url || "https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=500&h=500&fit=crop",
           svc: o.service?.name || "Layanan MUA",
+          service_id: o.service?.id,
           seller: o.seller?.full_name || "MUA Seller",
           date: o.booking_date,
           time: o.booking_time,
-          amount: Number(o.gross_amount)
+          amount: Number(o.gross_amount),
+          has_review: o.reviews && o.reviews.length > 0
         })));
       }
     };
@@ -78,17 +83,36 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
 
   const submitReview = async () => {
     if (reviewTarget && user) {
+      setIsUploading(true);
       // Find the real ID
       const realId = fetchedOrders.find(o => o.id === reviewTarget.id)?.rawId;
       if (realId) {
+        let uploadedUrl = null;
+        if (reviewPhoto) {
+          const fileExt = reviewPhoto.name.split('.').pop();
+          const fileName = `${Math.random()}.${fileExt}`;
+          const filePath = `${user.id}/${fileName}`;
+          const { error: uploadError } = await supabase.storage
+            .from('review_media')
+            .upload(filePath, reviewPhoto);
+          if (!uploadError) {
+            const { data } = supabase.storage.from('review_media').getPublicUrl(filePath);
+            uploadedUrl = data.publicUrl;
+          }
+        }
+        
         await supabase.from('reviews').insert({
           order_id: realId,
           customer_id: user.id,
+          service_id: reviewTarget.service_id,
           rating: reviewRating,
-          comment: reviewText
+          comment: reviewText,
+          media_urls: uploadedUrl ? [uploadedUrl] : []
         });
       }
-      setReviewed(r=>[...r, reviewTarget.id]); setReviewTarget(null); setReviewRating(0); setReviewText("") 
+      setReviewed(r=>[...r, reviewTarget.id]); 
+      setReviewTarget(null); setReviewRating(0); setReviewText(""); setReviewPhoto(null);
+      setIsUploading(false);
     }
   }
 
@@ -120,10 +144,21 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
               <p className="text-center text-sm font-semibold text-[#E8829A] mb-3">{["","Sangat Buruk","Buruk","Cukup","Bagus","Luar Biasa!"][reviewRating]}</p>
             )}
             <textarea value={reviewText} onChange={e=>setReviewText(e.target.value)} rows={3} placeholder="Ceritakan pengalaman Anda dengan MUA ini..." className="w-full bg-[#FFF5F8] border border-[rgba(232,130,154,0.2)] rounded-xl px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#E8829A] mb-4"/>
+            <div className="mb-4">
+              <label className="flex items-center gap-2 text-sm font-medium text-[#9B7B88] mb-2 cursor-pointer w-max">
+                <Camera size={16} /> Tambahkan Foto (Opsional)
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    setReviewPhoto(e.target.files[0]);
+                  }
+                }} />
+              </label>
+              {reviewPhoto && <p className="text-xs text-green-600 truncate">{reviewPhoto.name}</p>}
+            </div>
             <div className="flex gap-3">
-              <Btn variant="secondary" className="flex-1 justify-center" onClick={()=>setReviewTarget(null)}>Batal</Btn>
-              <Btn className="flex-1 justify-center" disabled={reviewRating===0} onClick={submitReview}>
-                <Star size={13}/> Kirim Ulasan
+              <Btn variant="secondary" className="flex-1 justify-center" onClick={()=>{setReviewTarget(null); setReviewPhoto(null);}}>Batal</Btn>
+              <Btn className="flex-1 justify-center" disabled={reviewRating===0 || isUploading} onClick={submitReview}>
+                {isUploading ? "Mengirim..." : <><Star size={13}/> Kirim Ulasan</>}
               </Btn>
             </div>
           </div>
@@ -170,7 +205,7 @@ export function RiwayatPage({setSection }: { setSection:(s:string)=>void }) {
               {/* Actions */}
               {o.status==="completed" && (
                 <div className="border-t border-[rgba(232,130,154,0.08)] px-4 py-3 bg-[#FFF8FC] flex items-center justify-between">
-                  {reviewed.includes(o.id)
+                  {(reviewed.includes(o.id) || o.has_review)
                     ? <Badge className="bg-green-100 text-green-700"><CheckCircle size={10}/> Ulasan terkirim — terima kasih!</Badge>
                     : <Btn size="sm" variant="outline" onClick={()=>setReviewTarget(o)}><Star size={12}/> Beri Rating & Ulasan</Btn>
                   }

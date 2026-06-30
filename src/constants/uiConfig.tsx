@@ -71,6 +71,12 @@ export const SELLER_MENUS_LIST = [
     icon: <Wallet size={18} />,
     badge: 0,
   },
+  {
+    id: "ulasan",
+    label: "Ulasan",
+    icon: <MessageSquare size={18} />,
+    badge: 0,
+  },
   { id: "chat", label: "Pesan", icon: <MessageSquare size={18} />, badge: 0 },
   { id: "notifikasi", label: "Notifikasi", icon: <Bell size={18} />, badge: 0 },
   {

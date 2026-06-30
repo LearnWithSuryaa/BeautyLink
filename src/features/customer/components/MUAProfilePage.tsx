@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { supabase } from '../../../lib/supabase'
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -27,11 +28,31 @@ export function MUAProfilePage({mua, onBack, onBook }: { mua: any; onBack:()=>vo
   const { products: PRODUCTS, categories: CATEGORIES, promos: PROMOS, chatContacts: CHAT_CONTACTS, orders: ORDERS, statusStyle: STATUS_STYLE, statusLbl: STATUS_LBL, custPayments: CUST_PAYMENTS, muas: MUAS, notifsData: NOTIFS_DATA } = useCustomerData();
 
   const [tab, setTab] = useState<"layanan"|"portfolio"|"ulasan">("layanan")
-  const reviews = [
-    { name:"Indah P.", rating:5, date:"15 Jun 2024", text:"Hasilnya luar biasa, riasan tahan seharian! Sangat profesional.", avatar:"https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=60&h=60&fit=crop" },
-    { name:"Siti R.", rating:5, date:"2 Jun 2024", text:"Kak sangat sabar dan hasilnya sesuai keinginan. Natural tapi tetap elegan.", avatar:"https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=60&h=60&fit=crop" },
-    { name:"Dewi A.", rating:4, date:"20 Mei 2024", text:"Pelayanan bagus, tepat waktu. Hasil memuaskan dan tahan lama.", avatar:"https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=60&h=60&fit=crop" },
-  ]
+  const [reviews, setReviews] = useState<any[]>([])
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false)
+
+  useEffect(() => {
+    if (tab === "ulasan" && mua?.id) {
+      const fetchReviews = async () => {
+        setIsLoadingReviews(true);
+        const { data: services } = await supabase.from('services').select('id').eq('seller_id', mua.id);
+        if (services && services.length > 0) {
+          const serviceIds = services.map(s => s.id);
+          const { data } = await supabase
+            .from('reviews')
+            .select(`
+              id, rating, comment, media_urls, created_at, seller_reply, replied_at,
+              customer:profiles!reviews_customer_id_fkey(full_name, avatar_url)
+            `)
+            .in('service_id', serviceIds)
+            .order('created_at', { ascending: false });
+          if (data) setReviews(data);
+        }
+        setIsLoadingReviews(false);
+      }
+      fetchReviews();
+    }
+  }, [tab, mua?.id]);
 
   const handleBook = (svc: typeof mua.services[0]) => {
     onBook({ svcId:svc.id, svcName:svc.name, price:svc.price, duration:svc.duration, desc:svc.desc, muaId:mua.id, muaName:mua.name, muaAvatar:mua.avatar, muaLoc:mua.loc })
@@ -146,16 +167,62 @@ export function MUAProfilePage({mua, onBack, onBook }: { mua: any; onBack:()=>vo
               ))}
             </div>
           </div>
-          {reviews.map((r,i)=>(
-            <div key={i} className="bg-white rounded-2xl border border-[rgba(232,130,154,0.1)] shadow-sm p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <img src={r.avatar} alt={r.name} className="w-9 h-9 rounded-full object-cover"/>
-                <div className="flex-1"><p className="font-semibold text-[#1A1A1A] text-sm">{r.name}</p><p className="text-xs text-[#9B7B88]">{r.date}</p></div>
-                <Stars rating={r.rating} size={12}/>
-              </div>
-              <p className="text-sm text-[#1A1A1A] leading-relaxed">{r.text}</p>
+          {isLoadingReviews ? (
+            <p className="text-center text-sm text-[#9B7B88] py-8">Memuat ulasan...</p>
+          ) : reviews.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-[rgba(232,130,154,0.1)] shadow-sm">
+              <MessageSquare size={36} className="mx-auto mb-3 text-[#9B7B88] opacity-30" />
+              <p className="font-medium text-[#9B7B88] mb-1">Belum ada ulasan</p>
+              <p className="text-xs text-[#9B7B88]">Anda dapat memberikan ulasan melalui menu <br/><span className="font-semibold">Riwayat Pesanan</span> setelah pesanan selesai.</p>
             </div>
-          ))}
+          ) : (
+            reviews.map((r,i)=>(
+              <div key={i} className="bg-white rounded-2xl border border-[rgba(232,130,154,0.1)] shadow-sm p-4">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-9 h-9 rounded-full bg-[#FFF0F5] overflow-hidden">
+                    {r.customer?.avatar_url ? (
+                      <img src={r.customer.avatar_url} alt="" className="w-full h-full object-cover"/>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[#E8829A] font-bold text-sm">
+                        {r.customer?.full_name?.charAt(0) || '?'}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-[#1A1A1A] text-sm">{r.customer?.full_name}</p>
+                    <p className="text-xs text-[#9B7B88]">{new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                  </div>
+                  <div className="flex gap-0.5">
+                    {[...Array(5)].map((_, idx) => (
+                      <Star key={idx} size={12} className={idx < r.rating ? "fill-amber-400 text-amber-400" : "text-gray-200 fill-gray-200"} />
+                    ))}
+                  </div>
+                </div>
+                {r.comment && <p className="text-sm text-[#1A1A1A] leading-relaxed mb-3">{r.comment}</p>}
+                
+                {r.media_urls && r.media_urls.length > 0 && (
+                  <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
+                    {r.media_urls.map((url: string, idx: number) => (
+                      <div key={idx} className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-gray-50">
+                        {url.endsWith('.mp4') ? (
+                          <video src={url} className="w-full h-full object-cover" />
+                        ) : (
+                          <img src={url} alt={`Review ${idx}`} className="w-full h-full object-cover" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
+                {r.seller_reply && (
+                  <div className="mt-2 bg-[#FFF5F8] border border-[rgba(232,130,154,0.2)] rounded-xl p-3">
+                    <p className="text-xs font-bold text-[#E8829A] mb-1">Balasan dari {mua.name}</p>
+                    <p className="text-xs text-[#1A1A1A]">{r.seller_reply}</p>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>
