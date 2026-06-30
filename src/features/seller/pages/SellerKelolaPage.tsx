@@ -1,4 +1,5 @@
-import { Star, Plus, Edit, Check, X, Store } from "lucide-react";
+import React, { useState } from "react";
+import { Star, Plus, Edit, Check, X, Store, Upload } from "lucide-react";
 import { Badge, Btn, Inp } from "../../../components/ui/custom";
 import { fmt } from "../../../utils/formatters";
 import { supabase } from "../../../lib/supabase";
@@ -15,8 +16,36 @@ export function SellerKelolaPage(props: any) {
     saveSvc,
     openAdd,
     openEdit,
-    setServices,
   } = props;
+
+  const [uploading, setUploading] = useState(false);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      if (!e.target.files || e.target.files.length === 0) return;
+      const file = e.target.files[0];
+      setUploading(true);
+
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("service_images")
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage
+        .from("service_images")
+        .getPublicUrl(fileName);
+
+      setSvcForm((f: any) => ({ ...f, img: data.publicUrl }));
+    } catch (error: any) {
+      alert("Gagal mengunggah gambar: " + error.message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <div>
@@ -85,7 +114,9 @@ export function SellerKelolaPage(props: any) {
                     {CATEGORIES.find(
                       (c: any) => c.id === svcForm.cat,
                     )?.subs.map((s: any) => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -106,12 +137,29 @@ export function SellerKelolaPage(props: any) {
                   type="number"
                 />
               </div>
-              <Inp
-                label="URL Foto Layanan"
-                placeholder="https://images.unsplash.com/..."
-                value={svcForm.img}
-                onChange={(v) => setSvcForm((f: any) => ({ ...f, img: v }))}
-              />
+              <div>
+                <label className="block text-sm font-semibold text-[#1A1A1A] mb-2">
+                  Foto Layanan *
+                </label>
+                <div className="relative">
+                  <Upload
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9B7B88]"
+                    size={18}
+                  />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    disabled={uploading}
+                    className="w-full bg-[#FFF8FC] border border-[rgba(232,130,154,0.2)] rounded-xl pl-12 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8829A] transition-all file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[#E8829A] file:text-white hover:file:bg-[#d06882]"
+                  />
+                </div>
+                {uploading && (
+                  <p className="text-xs text-[#E8829A] mt-2 animate-pulse">
+                    Mengunggah gambar...
+                  </p>
+                )}
+              </div>
               {svcForm.img && (
                 <img
                   src={svcForm.img}
@@ -143,7 +191,7 @@ export function SellerKelolaPage(props: any) {
                 <Btn
                   className="flex-1 justify-center"
                   onClick={saveSvc}
-                  disabled={!svcForm.name || !svcForm.price}
+                  disabled={!svcForm.name || !svcForm.price || uploading}
                 >
                   <Check size={13} />{" "}
                   {editSvc ? "Simpan Perubahan" : "Tambah Layanan"}
@@ -173,7 +221,9 @@ export function SellerKelolaPage(props: any) {
             />
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-[#1A1A1A]">{p.name}</p>
-              <p className="text-xs font-medium text-[#E8829A] bg-[#FFF0F5] px-2 py-0.5 rounded inline-block mb-1">{p.cat_name}</p>
+              <p className="text-xs font-medium text-[#E8829A] bg-[#FFF0F5] px-2 py-0.5 rounded inline-block mb-1">
+                {p.cat_name}
+              </p>
               <p className="text-sm text-[#9B7B88]">{p.sub_name || p.sub}</p>
               <div className="flex items-center gap-2 mt-1 text-xs text-[#9B7B88]">
                 <Star size={10} className="fill-amber-400 text-amber-400" />{" "}

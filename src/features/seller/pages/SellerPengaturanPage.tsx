@@ -10,6 +10,7 @@ export function SellerPengaturanPage(props: any) {
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const showSaveMessage = (msg: string) => {
     setSaveMsg(msg);
@@ -37,6 +38,39 @@ export function SellerPengaturanPage(props: any) {
       showSaveMessage("Gagal menyimpan profil");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const file = e.target.files?.[0];
+      if (!file || !user) return;
+      setUploadingAvatar(true);
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      const newUrl = data.publicUrl;
+      
+      // Update local state and DB
+      setSellerProfile((p: any) => ({ ...p, avatarUrl: newUrl }));
+      await supabase.from('profiles').update({ avatar_url: newUrl }).eq('id', user.id);
+      
+      showSaveMessage("Foto profil berhasil diperbarui!");
+    } catch (err: any) {
+      alert("Gagal mengunggah foto profil: " + err.message);
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -125,12 +159,19 @@ export function SellerPengaturanPage(props: any) {
               <div className="bg-white rounded-2xl p-6 border border-[rgba(232,130,154,0.1)] shadow-sm space-y-4">
                 <div className="flex items-center gap-4 pb-4 border-b border-[rgba(232,130,154,0.1)]">
                   <div className="relative">
-                    <div className="w-16 h-16 bg-[#E8829A] rounded-2xl flex items-center justify-center text-white text-2xl font-bold">
-                      {sellerProfile.name[0]}
+                    <div className="w-16 h-16 bg-[#E8829A] rounded-2xl flex items-center justify-center text-white text-2xl font-bold overflow-hidden">
+                      {uploadingAvatar ? (
+                        <span className="text-xs font-normal animate-pulse">Wait...</span>
+                      ) : sellerProfile.avatarUrl ? (
+                        <img src={sellerProfile.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        sellerProfile.name[0]
+                      )}
                     </div>
-                    <button className="absolute -bottom-1 -right-1 w-6 h-6 bg-white rounded-full border border-[rgba(232,130,154,0.2)] flex items-center justify-center">
+                    <label className="absolute -bottom-1 -right-1 w-6 h-6 bg-white rounded-full border border-[rgba(232,130,154,0.2)] flex items-center justify-center cursor-pointer hover:bg-[#FFF0F5] transition-colors">
                       <Camera size={11} className="text-[#E8829A]" />
-                    </button>
+                      <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} disabled={uploadingAvatar} />
+                    </label>
                   </div>
                   <div>
                     <p className="font-bold text-[#1A1A1A]">

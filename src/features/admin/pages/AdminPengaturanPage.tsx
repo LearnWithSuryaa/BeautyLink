@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { Plus, LogOut } from "lucide-react";
+import { Plus, LogOut, Camera } from "lucide-react";
 import { Badge, Btn, Inp } from "../../../components/ui/custom";
 import { supabase } from "../../../lib/supabase";
+import { useAuth } from "../../../contexts/AuthContext";
 
 export function AdminPengaturanPage(props: any) {
   const { PLATFORM_SETTINGS, onLogout, refreshData } = props;
+  const { user, profile } = useAuth();
 
   // Dynamic settings from DB
   const commissionRate = PLATFORM_SETTINGS?.commission_rate || "10";
@@ -16,6 +18,39 @@ export function AdminPengaturanPage(props: any) {
   const wdProcessDays = PLATFORM_SETTINGS?.withdrawal_processing_days || "1-3";
 
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState(profile?.avatar_url || null);
+
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const file = e.target.files?.[0];
+      if (!file || !user) return;
+      setUploadingAvatar(true);
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      const newUrl = data.publicUrl;
+      setPhotoUrl(newUrl);
+
+      // Update DB
+      await supabase.from('profiles').update({ avatar_url: newUrl }).eq('id', user.id);
+    } catch (err: any) {
+      alert("Gagal mengunggah foto profil admin: " + err.message);
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleUpdateSetting = async (key: string, value: string) => {
     setSaving(true);
@@ -71,6 +106,31 @@ export function AdminPengaturanPage(props: any) {
         <h1 className="font-['Playfair_Display',serif] text-2xl font-bold text-[#1A1A1A] mb-5">
           Pengaturan Sistem
         </h1>
+        
+        {/* Admin Profile Picture Section */}
+        <div className="bg-white rounded-2xl p-6 border border-[rgba(232,130,154,0.1)] shadow-sm mb-5 flex items-center gap-5">
+          <div className="relative">
+            <div className="w-20 h-20 bg-[#E8829A] rounded-full flex items-center justify-center text-white text-3xl font-bold overflow-hidden">
+              {uploadingAvatar ? (
+                <span className="text-sm font-normal animate-pulse">Wait...</span>
+              ) : photoUrl ? (
+                <img src={photoUrl} alt="admin-avatar" className="w-full h-full object-cover" />
+              ) : (
+                (profile?.full_name || "Admin")[0].toUpperCase()
+              )}
+            </div>
+            <label className="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-full border-2 border-[#FFF0F5] flex items-center justify-center shadow-sm cursor-pointer hover:bg-[#FFF0F5] transition-colors">
+              <Camera size={12} className="text-[#E8829A]" />
+              <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} disabled={uploadingAvatar} />
+            </label>
+          </div>
+          <div>
+            <p className="font-bold text-[#1A1A1A] text-xl">{profile?.full_name || "Administrator"}</p>
+            <p className="text-sm text-[#9B7B88]">{profile?.email || user?.email}</p>
+            <Badge className="bg-[#FFF0F5] text-[#E8829A] mt-1">Super Admin</Badge>
+          </div>
+        </div>
+
         <div className="bg-white rounded-2xl p-6 border border-[rgba(232,130,154,0.1)] shadow-sm mb-5">
           <h3 className="font-semibold text-[#1A1A1A] mb-4">
             Konfigurasi Keuangan Platform

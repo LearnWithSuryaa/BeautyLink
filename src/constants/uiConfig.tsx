@@ -11,6 +11,7 @@ import {
   Package,
   Store,
   Calendar,
+  Image,
 } from "lucide-react";
 
 export const CUST_MENUS = [
@@ -56,6 +57,12 @@ export const SELLER_MENUS_LIST = [
     id: "kelola",
     label: "Kelola Layanan",
     icon: <Package size={18} />,
+    badge: 0,
+  },
+  {
+    id: "portofolio",
+    label: "Portofolio",
+    icon: <Image size={18} />,
     badge: 0,
   },
   {

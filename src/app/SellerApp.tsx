@@ -7,6 +7,7 @@ import { SellerNotifikasiPage } from "../features/seller/pages/SellerNotifikasiP
 import { SellerPengaturanPage } from "../features/seller/pages/SellerPengaturanPage";
 import { SellerChatPage } from "../features/seller/pages/SellerChatPage";
 import { SellerVerifikasiPage } from "../features/seller/pages/SellerVerifikasiPage";
+import { SellerPortofolioPage } from "../features/seller/pages/SellerPortofolioPage";
 import { Bell, Menu, MessageSquare } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
@@ -252,6 +253,7 @@ function SellerAppInner({
     };
     if (section === "dashboard") return <SellerDashboardPage {...props} />;
     if (section === "kelola") return <SellerKelolaPage {...props} />;
+    if (section === "portofolio") return <SellerPortofolioPage {...props} />;
     if (section === "pesanan") return <SellerPesananPage {...props} />;
     if (section === "jadwal") return <SellerJadwalPage {...props} />;
     if (section === "pendapatan") return <PendapatanPage {...props} />;

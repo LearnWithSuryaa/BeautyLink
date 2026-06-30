@@ -46,6 +46,7 @@ export function ProfilPage({checkoutItems, orders }: {
   const [photoUrl, setPhotoUrl] = useState<string|null>(authProfile?.avatar_url || null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const handleSave = async () => {
     setSaving(true);
@@ -66,13 +67,33 @@ export function ProfilPage({checkoutItems, orders }: {
     }
   }
 
-  const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onload = ev => setPhotoUrl(ev.target?.result as string)
-      reader.readAsDataURL(file)
-      // Note: Real implementation should upload this to Supabase Storage
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const file = e.target.files?.[0]
+      if (!file || !user) return;
+      setUploadingAvatar(true);
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      const newUrl = data.publicUrl;
+      setPhotoUrl(newUrl);
+
+      await supabase.from('profiles').update({ avatar_url: newUrl }).eq('id', user.id);
+    } catch (err: any) {
+      alert("Gagal mengunggah foto profil: " + err.message);
+    } finally {
+      setUploadingAvatar(false);
     }
   }
 
@@ -107,11 +128,17 @@ export function ProfilPage({checkoutItems, orders }: {
         <div className="flex items-center gap-5 mb-5">
           <div className="relative">
             <div className="w-20 h-20 rounded-full overflow-hidden bg-[#E8829A] flex items-center justify-center text-white text-3xl font-bold">
-              {photoUrl ? <img src={photoUrl} alt="" className="w-full h-full object-cover"/> : profile.name[0]}
+              {uploadingAvatar ? (
+                <span className="text-sm font-normal animate-pulse">Wait...</span>
+              ) : photoUrl ? (
+                <img src={photoUrl} alt="" className="w-full h-full object-cover"/>
+              ) : (
+                profile.name[0]
+              )}
             </div>
             <label className="absolute -bottom-1 -right-1 w-7 h-7 bg-white border-2 border-[#FFF0F5] rounded-full flex items-center justify-center shadow-sm cursor-pointer hover:bg-[#FFF0F5] transition-colors">
               <Camera size={12} className="text-[#E8829A]"/>
-              <input type="file" accept="image/*" className="hidden" onChange={handlePhoto}/>
+              <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} disabled={uploadingAvatar}/>
             </label>
           </div>
           <div className="flex-1">

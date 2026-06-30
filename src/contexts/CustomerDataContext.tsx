@@ -127,6 +127,8 @@ export const CustomerDataProvider = ({ children }: { children: React.ReactNode }
         seller:profiles(*),
         category:categories(*)
       `);
+      // Portfolios
+      const { data: portfolios } = await supabase.from('portfolios').select('*');
 
       const mappedProducts = (services || []).map((s: any) => ({
         id: s.id,
@@ -166,9 +168,10 @@ export const CustomerDataProvider = ({ children }: { children: React.ReactNode }
           duration: srv.duration || '2 Jam',
           desc: srv.description || ''
         })),
-        portfolio: [
-          {img:"https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=400&fit=crop&auto=format", caption:"Portfolio"}
-        ]
+        portfolio: (portfolios || []).filter((p:any) => p.seller_id === s.id).map((p:any) => ({
+          img: p.image_url,
+          caption: p.caption || "Karya Portofolio"
+        }))
       }));
 
       setProducts(mappedProducts);
