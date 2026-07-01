@@ -38,32 +38,55 @@ export const SellerDataProvider = ({ children }: { children: React.ReactNode }) 
 
   const fetchData = async () => {
     if (!user || !profile) return;
-    
-    // Fetch Services for this seller — use real DB fields
-    const { data: services } = await supabase.from('services').select('*, category:categories(*)').eq('seller_id', user.id);
-    const mappedProducts = (services || []).map((s: any) => ({
-      id: s.id,
-      name: s.name,
-      seller: profile.full_name,
-      cat: s.category_id || '',
-      sub: s.sub_category_id || '',
-      cat_slug: s.category?.slug || 'makeup',
-      cat_name: s.category?.name || 'Makeup',
-      price: Number(s.price),
-      orig: s.original_price ? Number(s.original_price) : Number(s.price),
-      img: s.image_url || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=400&fit=crop',
-      loc: profile.location || 'Jakarta',
-      sold: s.sold_count || 0,
-      rating: Number(s.rating) || 0,
-      reviews: s.reviews_count || 0,
-      flash: s.is_flash_sale || false,
-      duration: s.duration || '',
-      description: s.description || '',
-    }));
-    setProducts(mappedProducts);
 
     // Fetch Orders for this seller
     const { data: ordersData } = await supabase.from('orders').select('*, customer:profiles!orders_customer_id_fkey(*), service:services(*)').eq('seller_id', user.id);
+
+    // Fetch Reviews for this seller to calculate rating
+    const { data: reviewsData } = await supabase
+      .from('reviews')
+      .select(`
+        rating,
+        order:orders!inner(service_id, seller_id)
+      `)
+      .eq('order.seller_id', user.id);
+    
+    // Fetch Services for this seller — use real DB fields
+    const { data: services } = await supabase.from('services').select('*, category:categories(*)').eq('seller_id', user.id);
+    const mappedProducts = (services || []).map((s: any) => {
+      // Calculate sold count from completed orders
+      const serviceOrders = (ordersData || []).filter((o: any) => o.service_id === s.id && o.status === 'completed');
+      const soldCount = serviceOrders.length;
+      
+      // Calculate average rating from reviews
+      const serviceReviews = (reviewsData || []).filter((r: any) => r.order?.service_id === s.id);
+      const reviewsCount = serviceReviews.length;
+      const averageRating = reviewsCount > 0 
+        ? serviceReviews.reduce((sum: number, r: any) => sum + r.rating, 0) / reviewsCount 
+        : 0;
+
+      return {
+        id: s.id,
+        name: s.name,
+        seller: profile.full_name,
+        cat: s.category_id || '',
+        sub: s.sub_category_id || '',
+        cat_slug: s.category?.slug || 'makeup',
+        cat_name: s.category?.name || 'Makeup',
+        price: Number(s.price),
+        orig: s.original_price ? Number(s.original_price) : Number(s.price),
+        img: s.image_url || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=400&fit=crop',
+        loc: profile.location || 'Jakarta',
+        sold: soldCount,
+        rating: Number(averageRating.toFixed(1)),
+        reviews: reviewsCount,
+        flash: s.is_flash_sale || false,
+        duration: s.duration || '',
+        description: s.description || '',
+      };
+    });
+    setProducts(mappedProducts);
+
     const mappedOrders = (ordersData || []).map((o: any) => ({
       id: o.id,
       shortId: o.id.split('-')[0],
