@@ -435,10 +435,9 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
             <p className="font-semibold mb-3 flex items-center gap-2"><DollarSign size={15} className="text-[#F4ABBE]"/> Perhitungan Komisi Platform</p>
             <div className="space-y-2 text-sm">
               {[
-                ["Harga Layanan Seller", "100%"],
-                ["Komisi Platform", "10% dipotong otomatis"],
-                ["Payout ke Seller", "90% dari harga layanan"],
-                ["Yang Dibayar Customer", "Harga + 10% biaya platform"],
+                ["Harga Layanan MUA", "100%"],
+                ["Potongan Komisi Platform", "10% dari harga layanan"],
+                ["Pendapatan Bersih Seller", "90% dari harga layanan"],
               ].map(([k,v])=>(
                 <div key={k} className="flex justify-between">
                   <span className="text-white/70">{k}</span>
@@ -447,7 +446,7 @@ export function PengaturanPage({onLogout, userPin, setUserPin }: { onLogout:()=>
               ))}
             </div>
             <div className="mt-3 pt-3 border-t border-white/10 text-xs text-white/50">
-              Contoh: Layanan Rp 1.000.000 → Customer bayar Rp 1.100.000 → Seller terima Rp 900.000 → Platform Rp 100.000 (10%)
+              Contoh: Harga Layanan Rp 1.000.000 → Dipotong Komisi Rp 100.000 (10%) → Pendapatan Bersih Diterima Rp 900.000
             </div>
           </div>
         </div>

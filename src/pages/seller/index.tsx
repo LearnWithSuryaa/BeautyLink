@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import {
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -36,10 +38,9 @@ export function PendapatanPage(props: any) {
 
   // Calculate dynamic monthly revenue data for chart
   const monthlyRevenue = completedOrders.reduce((acc: any, o: any) => {
-    // o.date format is typically "15 Jul 2024"
-    const parts = o.date.split(" ");
-    if (parts.length >= 3) {
-      const month = `${parts[1]} ${parts[2]}`; // "Jul 2024"
+    const d = new Date(o.date || o.created_at);
+    if (!isNaN(d.getTime())) {
+      const month = d.toLocaleDateString("id-ID", { month: "short", year: "numeric" });
       if (!acc[month]) acc[month] = { m: month, gross: 0, net: 0, comm: 0 };
       acc[month].gross += o.gross;
       acc[month].net += o.net;
@@ -500,47 +501,88 @@ export function PendapatanPage(props: any) {
         <h3 className="font-semibold text-[#1A1A1A] mb-4">
           Rincian Pendapatan Bulanan
         </h3>
-        <ResponsiveContainer width="100%" height={200}>
-          <BarChart
+        <ResponsiveContainer width="100%" height={260}>
+          <AreaChart
             data={chartData}
-            margin={{ top: 5, right: 5, bottom: 5, left: 0 }}
+            margin={{ top: 10, right: 10, bottom: 5, left: 0 }}
           >
+            <defs>
+              <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#E8829A" stopOpacity={0.4}/>
+                <stop offset="95%" stopColor="#E8829A" stopOpacity={0}/>
+              </linearGradient>
+              <linearGradient id="colorComm" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#f4acbc" stopOpacity={0.2}/>
+                <stop offset="95%" stopColor="#f4acbc" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
             <CartesianGrid
-              strokeDasharray="3 3"
-              stroke="rgba(232,130,154,0.08)"
+              strokeDasharray="4 4"
+              stroke="rgba(232,130,154,0.1)"
+              vertical={false}
             />
             <XAxis
               dataKey="m"
-              tick={{ fontSize: 12, fill: "#9B7B88" }}
+              tick={{ fontSize: 12, fill: "#9B7B88", fontWeight: 500 }}
               axisLine={false}
               tickLine={false}
+              tickMargin={12}
             />
             <YAxis
-              tickFormatter={(v) => `${(v / 1000000).toFixed(1)}Jt`}
-              tick={{ fontSize: 11, fill: "#9B7B88" }}
+              tickFormatter={(v) => `Rp${(v / 1000000).toFixed(v < 1000000 ? 1 : 0)}Jt`}
+              tick={{ fontSize: 11, fill: "#9B7B88", fontWeight: 500 }}
               axisLine={false}
               tickLine={false}
+              tickMargin={12}
             />
             <Tooltip
-              formatter={(v: any) => fmt(v)}
-              contentStyle={{
-                borderRadius: 12,
-                border: "1px solid rgba(232,130,154,0.15)",
+              content={({ active, payload, label }) => {
+                if (active && payload && payload.length) {
+                  return (
+                    <div className="bg-white p-4 rounded-2xl border border-[rgba(232,130,154,0.15)] shadow-lg">
+                      <p className="font-bold text-[#1A1A1A] mb-3">{label}</p>
+                      <div className="space-y-2">
+                        {payload.map((entry, index) => (
+                          <div key={index} className="flex items-center justify-between gap-6 text-sm">
+                            <div className="flex items-center gap-2">
+                              <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+                              <span className="text-[#9B7B88] font-medium">{entry.name}</span>
+                            </div>
+                            <span className="font-bold text-[#1A1A1A]">{fmt(entry.value as number)}</span>
+                          </div>
+                        ))}
+                        <div className="pt-2 mt-2 border-t border-[rgba(232,130,154,0.1)] flex items-center justify-between gap-6 text-sm">
+                          <span className="text-[#1A1A1A] font-semibold">Total Kotor</span>
+                          <span className="font-bold text-[#E8829A]">{fmt((payload[0].payload.gross) as number)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
               }}
             />
-            <Bar
+            <Area
+              type="monotone"
               dataKey="net"
-              fill="#E8829A"
-              radius={[6, 6, 0, 0]}
-              name="Bersih (90%)"
+              name="Pendapatan Bersih (90%)"
+              stroke="#E8829A"
+              strokeWidth={3}
+              fillOpacity={1}
+              fill="url(#colorNet)"
+              activeDot={{ r: 6, fill: "#E8829A", stroke: "#FFF", strokeWidth: 2 }}
             />
-            <Bar
+            <Area
+              type="monotone"
               dataKey="comm"
-              fill="#FFF0F5"
-              radius={[6, 6, 0, 0]}
-              name="Komisi 10%"
+              name="Potongan Komisi (10%)"
+              stroke="#f4acbc"
+              strokeWidth={2}
+              fillOpacity={1}
+              fill="url(#colorComm)"
+              strokeDasharray="4 4"
             />
-          </BarChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
 
